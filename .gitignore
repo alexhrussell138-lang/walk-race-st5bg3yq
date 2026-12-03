@@ -3,3 +3,4 @@ site/
 out/
 __pycache__/
 .venv/
+.claude/
