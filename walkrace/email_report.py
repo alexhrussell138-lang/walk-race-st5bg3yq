@@ -129,8 +129,10 @@ def map_png(route, state):
 
 
 def report_week(state):
-    """The Monday-Sunday week this email covers (the one that ended yesterday, relative to state['today'])."""
-    ws = week_start(_d(state["today"])) - dt.timedelta(days=7)
+    """The Monday-Sunday week this email covers: the current week when run on a Sunday (the
+    normal Sunday 8pm send), otherwise the last complete week."""
+    today = _d(state["today"])
+    ws = week_start(today) if today.weekday() == 6 else week_start(today) - dt.timedelta(days=7)
     return ws, ws + dt.timedelta(days=6)
 
 
@@ -253,7 +255,7 @@ def build_email(state, route):
   <div style="font-size:12px;color:{MUTED};text-transform:uppercase;letter-spacing:.05em;">Daily best highlights</div>{highlights_html}
 </td></tr>
 <tr><td style="padding:8px 20px 22px;{FONT}">{button}
-  <div style="font-size:11px;color:{MUTED};margin-top:12px;">Totals as of {_day(state['today'])} morning · steps × {state['stride_m']} m stride · {state['total_m']/1000:.0f} km route</div>
+  <div style="font-size:11px;color:{MUTED};margin-top:12px;">Totals as of {_day(state['today'])}{' evening' if _d(state['today']).weekday() == 6 else ''} · steps × {state['stride_m']} m stride · {state['total_m']/1000:.0f} km route</div>
 </td></tr>
 </table></td></tr></table></body></html>"""
     return subject, body, images

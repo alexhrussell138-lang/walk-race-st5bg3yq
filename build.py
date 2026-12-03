@@ -3,7 +3,9 @@
   python build.py --sample                       # preview with made-up steps
   python build.py --sample --today 2027-01-18 --email-preview
   python build.py                                # real data (needs the GitHub secrets as env vars)
-  python build.py --send-email                   # also send the weekly email if it hasn't gone out yet
+  python build.py --send-email --send-towns      # what the schedule runs: weekly email (Sundays from 8pm,
+                                                 # once) and town arrival emails (once per town per walker)
+  python build.py --sample --today 2026-12-20 --town-preview   # preview a town arrival email
 """
 import argparse
 import datetime as dt
@@ -14,12 +16,24 @@ import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from walkrace import email_report, health, race
+from walkrace import email_report, health, race, town_email
 from walkrace.route import Route, build_milestones
 
 ROOT = Path(__file__).parent
 SITE = ROOT / "site"
-SENT_FILE = ROOT / "data" / "sent.json"
+SENT_FILE = ROOT / "data" / "sent.json"            # weeks whose weekly email has gone out
+TOWNS_SENT_FILE = ROOT / "data" / "towns_sent.json"  # towns each walker has been congratulated for
+WEEKLY_SEND_HOUR = 20                              # Sunday 8pm, Adelaide time
+
+
+def load_json(path, default):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def mail_settings():
+    sender = env("GMAIL_ADDRESS")
+    recipients = [r.strip() for r in env("EMAIL_TO").split(",") if r.strip()]
+    return sender, recipients, env("GMAIL_APP_PASSWORD")
 
 
 def env(name):
@@ -30,12 +44,18 @@ def env(name):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # emoji in subjects on Windows consoles
     ap = argparse.ArgumentParser()
     ap.add_argument("--sample", action="store_true", help="use made-up steps instead of the Google Health API")
     ap.add_argument("--today", help="pretend today is this date (YYYY-MM-DD), for previews")
     ap.add_argument("--email-preview", action="store_true", help="write the weekly email to out/email.html")
-    ap.add_argument("--send-email", action="store_true", help="send the weekly email if not already sent this week")
+    ap.add_argument("--send-email", action="store_true",
+                    help="send the weekly email if it's Sunday after 8pm Adelaide time and it hasn't gone out yet")
+    ap.add_argument("--email-now", action="store_true", help="send the weekly email now (still only once per week)")
     ap.add_argument("--force-email", action="store_true", help="send the weekly email even if it was already sent")
+    ap.add_argument("--send-towns", action="store_true", help="send congratulations emails for newly reached towns")
+    ap.add_argument("--town-preview", action="store_true", help="write the latest town email to out/town_email.html")
     args = ap.parse_args()
 
     config = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
@@ -83,17 +103,48 @@ def main():
         (out / "email.html").write_text(f"<!-- Subject: {subject} -->\n" + body, encoding="utf-8")
         print(f"Email preview: {out / 'email.html'}\nSubject: {subject}")
 
-    if args.send_email or args.force_email:
-        sent = json.loads(SENT_FILE.read_text(encoding="utf-8")) if SENT_FILE.exists() else []
+    town_info = json.loads((ROOT / "data" / "town_info.json").read_text(encoding="utf-8"))
+
+    if args.town_preview:
+        recent = [(w, m) for w, m in town_email.new_arrivals(state, {})
+                  if dt.date.fromisoformat(m["date"]) >= today - dt.timedelta(days=2)]
+        if recent:
+            subject, body = town_email.build_town_email(state, route, recent, town_info)
+            out = ROOT / "out"
+            out.mkdir(exist_ok=True)
+            (out / "town_email.html").write_text(f"<!-- Subject: {subject} -->\n" + body, encoding="utf-8")
+            print(f"Town email preview: {out / 'town_email.html'}\nSubject: {subject}")
+        else:
+            print("No towns reached in the last 3 days to preview.")
+
+    # Town arrivals first, so a town reached on a Sunday is congratulated before the weekly wrap-up.
+    if args.send_towns:
+        towns_sent = load_json(TOWNS_SENT_FILE, {})
+        arrivals = town_email.new_arrivals(state, towns_sent)
+        if arrivals:
+            subject, body = town_email.build_town_email(state, route, arrivals, town_info)
+            sender, recipients, password = mail_settings()
+            email_report.send(email_report.compose(subject, body, {}, sender, recipients), sender, password)
+            for w, m in arrivals:
+                towns_sent.setdefault(w["id"], []).append(m["name"])
+            TOWNS_SENT_FILE.write_text(json.dumps(towns_sent, indent=1), encoding="utf-8")
+            print(f"Sent town email: {subject}")
+        else:
+            print("No new towns reached.")
+
+    if args.send_email or args.email_now or args.force_email:
+        now = dt.datetime.now(tz)
+        if args.send_email and not (args.email_now or args.force_email) and not (now.weekday() == 6 and now.hour >= WEEKLY_SEND_HOUR):
+            print(f"Not sending the weekly email: it goes out on Sundays from {WEEKLY_SEND_HOUR}:00 Adelaide time.")
+            return
+        sent = load_json(SENT_FILE, [])
         ok, why = email_report.should_send(state, sent)
         if not ok and not args.force_email:
             print(f"Not sending the weekly email: {why}.")
             return
         subject, body, images = email_report.build_email(state, route)
-        sender = env("GMAIL_ADDRESS")
-        recipients = [r.strip() for r in env("EMAIL_TO").split(",") if r.strip()]
-        msg = email_report.compose(subject, body, images, sender, recipients)
-        email_report.send(msg, sender, env("GMAIL_APP_PASSWORD"))
+        sender, recipients, password = mail_settings()
+        email_report.send(email_report.compose(subject, body, images, sender, recipients), sender, password)
         ws, _ = email_report.report_week(state)
         if ws.isoformat() not in sent:
             sent.append(ws.isoformat())

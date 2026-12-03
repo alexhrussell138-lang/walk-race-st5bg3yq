@@ -2,12 +2,16 @@ name: Walk race
 
 on:
   schedule:
-    - cron: "17 */3 * * *"   # refresh the map every 3 hours
-    - cron: "30 20 * * 0"    # weekly email: Monday 7:00am Adelaide summer time (6:00am in winter)
+    - cron: "17 */3 * * *"   # every 3 hours: refresh the map, send any town arrival emails
+    # Weekly email at 8pm Sunday Adelaide time. Two runs because GitHub schedules are in UTC:
+    # 09:30 UTC is 8pm in daylight saving (Oct-Apr), 10:30 UTC is 8pm the rest of the year.
+    # build.py only sends once it's 8pm or later locally, and only once per week.
+    - cron: "30 9 * * 0"
+    - cron: "30 10 * * 0"
   workflow_dispatch:
     inputs:
       send_email:
-        description: "Send last week's email now (skipped if it already went out)"
+        description: "Send the weekly email now (skipped if this week's already went out)"
         type: boolean
         default: false
       force_email:
@@ -56,7 +60,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         uses: actions/configure-pages@v5
 
-      - name: Fetch steps, build map, maybe send email
+      - name: Fetch steps, build map, send any emails due
         if: steps.check.outputs.ready == 'true'
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}/
@@ -67,24 +71,25 @@ jobs:
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
-          SEND: ${{ github.event.schedule == '30 20 * * 0' || inputs.send_email }}
+          SEND_NOW: ${{ inputs.send_email }}
           FORCE: ${{ inputs.force_email }}
         run: |
-          ARGS=""
-          if [ "$SEND" = "true" ]; then ARGS="--send-email"; fi
-          if [ "$FORCE" = "true" ]; then ARGS="--force-email"; fi
+          ARGS="--send-towns --send-email"
+          if [ "$SEND_NOW" = "true" ]; then ARGS="$ARGS --email-now"; fi
+          if [ "$FORCE" = "true" ]; then ARGS="$ARGS --force-email"; fi
           python build.py $ARGS
 
-      # Records which weeks were emailed (prevents duplicates) and keeps the repo active so
-      # GitHub doesn't pause the schedule after 60 quiet days.
+      # Records which emails have gone out (prevents duplicates) and keeps the repo active so
+      # GitHub doesn't pause the schedule after 60 quiet days. Runs even if a later email failed,
+      # so emails that did go out aren't sent twice.
       - name: Save email log
-        if: steps.check.outputs.ready == 'true'
+        if: always() && steps.check.outputs.ready == 'true'
         run: |
-          if [ -n "$(git status --porcelain data/sent.json)" ]; then
+          if [ -n "$(git status --porcelain data/sent.json data/towns_sent.json)" ]; then
             git config user.name "walk-race-bot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/sent.json
-            git commit -m "Weekly email sent"
+            for f in data/sent.json data/towns_sent.json; do [ -f "$f" ] && git add "$f"; done
+            git commit -m "Emails sent"
             git push
           fi
 
