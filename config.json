@@ -1,0 +1,11 @@
+{
+  "title": "Adelaide → Melbourne Walk",
+  "start_date": "2026-12-03",
+  "timezone": "Australia/Adelaide",
+  "stride_m": 0.762,
+  "site_url": "",
+  "walkers": [
+    {"id": "w1", "name": "A", "color": "#2a78d6", "token_secret": "WALKER1_REFRESH_TOKEN"},
+    {"id": "w2", "name": "B", "color": "#eb6834", "token_secret": "WALKER2_REFRESH_TOKEN"}
+  ]
+}

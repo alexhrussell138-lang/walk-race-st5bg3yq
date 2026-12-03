@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Adelaide → Melbourne Walk</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --card: #ffffff;
+    --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+    --route: #9a988f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 20px 20px 8px; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .sub { color: var(--ink-2); font-size: 14px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 20px 40px; }
+  .banner { background: #fff7e0; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px 14px; margin: 8px 0 12px; font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin: 10px 0 14px; }
+  .card { background: var(--card); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px 10px; cursor: pointer;
+          transition: box-shadow .15s, border-color .15s; }
+  .card:hover { box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .card.selected { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+  .card-top { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center;
+         font-weight: 700; font-size: 14px; flex: none; }
+  .name { font-weight: 700; font-size: 16px; }
+  .rank { color: var(--ink-2); font-size: 13px; margin-left: auto; }
+  .big { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; }
+  .big small { font-size: 14px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+  .bar { height: 6px; background: var(--grid); border-radius: 3px; margin: 6px 0 4px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--c); border-radius: 3px; }
+  .where { color: var(--ink-2); font-size: 13px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+  .row b { color: var(--ink); font-weight: 600; }
+  .chart { position: relative; margin-top: 8px; }
+  .chart svg { display: block; width: 100%; height: 74px; overflow: visible; }
+  .chart-label { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .tip { position: fixed; pointer-events: none; background: #0b0b0b; color: #fff; font-size: 12px; padding: 5px 8px; border-radius: 6px;
+         white-space: nowrap; transform: translate(-50%, -120%); display: none; z-index: 1000; }
+  #map { height: 62vh; min-height: 380px; border-radius: 12px; border: 1px solid var(--ring); }
+  .sv { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #1c5cab; text-decoration: none; font-weight: 600; }
+  .sv:hover { text-decoration: underline; }
+  .details { background: var(--card); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; margin-top: 14px; }
+  .details h2 { font-size: 17px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 8px 10px; }
+  .stat .k { font-size: 12px; color: var(--ink-2); }
+  .stat .v { font-size: 19px; font-weight: 700; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  h3 { font-size: 14px; margin: 0 0 8px; color: var(--ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  td, th { padding: 5px 4px; border-bottom: 1px solid var(--grid); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.n, th.n { text-align: right; }
+  .wbar { height: 8px; border-radius: 0 4px 4px 0; background: var(--c); min-width: 2px; }
+  .ms { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+  .ms li { padding: 4px 0; border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 8px; }
+  .ms li span { color: var(--ink-2); }
+  .walker-pin { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700;
+                border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); font-size: 14px; }
+  .leaflet-popup-content { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; min-width: 200px; }
+  .pop-name { font-weight: 700; font-size: 15px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Adelaide → Melbourne Walk</h1>
+  <div class="sub" id="sub">Loading…</div>
+</header>
+<main>
+  <div id="banner"></div>
+  <div class="cards" id="cards"></div>
+  <div id="map"></div>
+  <div class="details" id="details"></div>
+  <footer id="foot"></footer>
+</main>
+<div class="tip" id="tip"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const fmt = n => n == null ? "–" : Math.round(n).toLocaleString("en-AU");
+const km = m => (m / 1000).toLocaleString("en-AU", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const dayName = iso => new Date(iso + "T00:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+const shortDate = iso => new Date(iso + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+const tip = document.getElementById("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+let S, map, markers = {}, selected = null;
+
+Promise.all([fetch("data.json").then(r => r.json()), fetch("route.json").then(r => r.json())]).then(([state, route]) => {
+  S = state;
+  document.title = S.title;
+  document.getElementById("title").textContent = S.title;
+  const dayN = Math.floor((new Date(S.today) - new Date(S.start_date)) / 864e5) + 1;
+  const upd = new Date(S.generated_at).toLocaleString("en-AU", { timeZone: "Australia/Adelaide", weekday: "short", hour: "numeric", minute: "2-digit" });
+  document.getElementById("sub").textContent =
+    `Day ${dayN} · ${km(S.total_m)} km route · started ${dayName(S.start_date)} · updated ${upd} (Adelaide time)`;
+  if (S.finish) {
+    const names = S.finish.winners.map(id => S.walkers.find(w => w.id === id).name).join(" & ");
+    document.getElementById("banner").innerHTML = `<div class="banner">🏁 ${names} reached Melbourne on ${dayName(S.finish.date)}!</div>`;
+  }
+  renderCards();
+  renderMap(route.points_latlon);
+  select(S.leader || S.walkers[0].id, false);
+  document.getElementById("foot").innerHTML =
+    `Steps × ${S.stride_m} m average stride. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.`;
+}).catch(err => { document.getElementById("sub").textContent = "Could not load data: " + err; });
+
+function rankOf(w) {
+  const sorted = [...S.walkers].sort((a, b) => b.distance_m - a.distance_m);
+  if (sorted[0].distance_m === sorted[1].distance_m) return "Level";
+  return sorted[0].id === w.id ? `Leading by ${km(S.gap_m)} km` : `${km(S.gap_m)} km behind`;
+}
+
+function renderCards() {
+  const el = document.getElementById("cards");
+  el.innerHTML = "";
+  S.walkers.forEach(w => {
+    const c = document.createElement("div");
+    c.className = "card"; c.id = "card-" + w.id; c.style.setProperty("--c", w.color);
+    c.innerHTML = `
+      <div class="card-top"><div class="dot">${w.name.slice(0, 2)}</div><div class="name">${w.name}</div>
+        <div class="rank">${rankOf(w)}</div></div>
+      <div class="big">${km(w.distance_m)} km <small>· ${w.pct.toFixed(1)}% · ${km(w.to_go_m)} km to go</small></div>
+      <div class="bar"><i style="width:${Math.min(100, w.pct)}%"></i></div>
+      <div class="where">${w.where}</div>
+      <div class="row"><span>Today <b>${fmt(w.today_steps)}</b> steps</span><span>Avg <b>${fmt(w.avg_daily)}</b>/day</span>
+        <a class="sv" href="${w.streetview_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 Street View</a></div>
+      <div class="chart" id="chart-${w.id}"></div>`;
+    c.onclick = () => select(w.id, true);
+    el.appendChild(c);
+    yearChart(document.getElementById("chart-" + w.id), w);
+  });
+}
+
+// Daily steps over the last 12 months: one thin column per day, race days full colour.
+function yearChart(el, w) {
+  const H = 60, n = w.history.length, W = n * 2;
+  const vals = w.history.map(h => h[1] || 0);
+  const max = Math.max(15000, ...vals);
+  const yMax = Math.ceil(max / 5000) * 5000;
+  const y = v => H - (v / yMax) * H;
+  let bars = "";
+  w.history.forEach(([d, v], i) => {
+    if (!v) return;
+    const race = d >= S.start_date;
+    const h = Math.max(1, H - y(v));
+    bars += `<rect x="${i * 2}" y="${H - h}" width="1.6" height="${h}" fill="${w.color}" opacity="${race ? 1 : 0.35}"/>`;
+  });
+  const startIdx = w.history.findIndex(h => h[0] >= S.start_date);
+  const gl = y(10000);
+  el.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${w.name}: daily steps over the last 12 months">
+      <line x1="0" x2="${W}" y1="${gl}" y2="${gl}" stroke="var(--grid)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--axis)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      ${bars}
+      ${startIdx >= 0 ? `<line x1="${startIdx * 2 - 0.5}" x2="${startIdx * 2 - 0.5}" y1="0" y2="${H}" stroke="var(--ink-2)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke"/>` : ""}
+      <rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>
+    </svg>
+    <div class="chart-label"><span>${shortDate(w.history[0][0])}</span><span>Daily steps, last 12 months · gridline 10k · dashed = race start</span><span>Today</span></div>`;
+  const svg = el.querySelector("svg");
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n)));
+    const [d, v] = w.history[i];
+    showTip(e, `${dayName(d)}: <b>${v == null ? "no data" : fmt(v) + " steps"}</b>`);
+  });
+  svg.addEventListener("mouseleave", hideTip);
+}
+
+function pinIcon(w) {
+  return L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 17],
+    html: `<div class="walker-pin" style="background:${w.color}">${w.name.slice(0, 2)}</div>` });
+}
+
+function popupHtml(w) {
+  const wk = w.weeks[w.weeks.length - 1];
+  return `<div class="pop-name" style="color:${w.color}">${w.name}</div>
+    <div>${km(w.distance_m)} km · ${w.pct.toFixed(1)}%</div>
+    <div style="color:#52514e">${w.where}</div>
+    <div style="margin-top:6px">Today: <b>${fmt(w.today_steps)}</b> steps<br>This week: <b>${fmt(wk ? wk.steps : 0)}</b> steps</div>
+    <div style="margin-top:6px"><a class="sv" href="${w.streetview_url}" target="_blank" rel="noopener">📍 Open Street View here</a></div>`;
+}
+
+function renderMap(pts) {
+  map = L.map("map", { zoomControl: true });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
+  const line = L.polyline(pts, { color: "#6f6d66", weight: 5, opacity: 0.45 }).addTo(map);
+  map.fitBounds(line.getBounds(), { padding: [20, 20] });
+
+  // Walked portion for each walker; the one further along is drawn first so both stay visible.
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + map.distance(pts[i - 1], pts[i]));
+  const scale = S.total_m / cum[cum.length - 1];
+  [...S.walkers].sort((a, b) => b.distance_m - a.distance_m).forEach((w, k) => {
+    const upto = pts.filter((p, i) => cum[i] * scale <= w.distance_m);
+    upto.push([w.lat, w.lon]);
+    L.polyline(upto, { color: w.color, weight: k === 0 ? 7 : 4, opacity: 0.95 }).addTo(map);
+  });
+
+  S.milestones.forEach(m => {
+    if (m.kind === "halfway") return;
+    const passedBy = S.walkers.filter(w => w.milestones.some(x => x.name === m.name));
+    const who = passedBy.map(w => `${w.name} ${shortDate(w.milestones.find(x => x.name === m.name).date)}`).join(", ");
+    L.circleMarker([m.lat, m.lon], { radius: m.kind === "finish" ? 7 : 4, color: "#fff", weight: 1.5,
+      fillColor: m.kind === "border" ? "#898781" : "#0b0b0b", fillOpacity: 0.85 })
+      .bindTooltip(`<b>${m.name}</b> · ${km(m.dist_m)} km${who ? "<br>Passed: " + who : ""}`).addTo(map);
+  });
+
+  S.walkers.forEach(w => {
+    markers[w.id] = L.marker([w.lat, w.lon], { icon: pinIcon(w), zIndexOffset: 1000 })
+      .bindPopup(popupHtml(w)).on("click", () => select(w.id, false)).addTo(map);
+  });
+}
+
+function select(id, fly) {
+  selected = id;
+  const w = S.walkers.find(x => x.id === id);
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.id === "card-" + id));
+  if (fly) { map.flyTo([w.lat, w.lon], 12, { duration: 1.2 }); markers[id].openPopup(); }
+  renderDetails(w);
+}
+
+function renderDetails(w) {
+  const el = document.getElementById("details");
+  el.style.setProperty("--c", w.color);
+  const weeks = [...w.weeks].reverse();
+  const maxWk = Math.max(1, ...weeks.map(x => x.steps / x.days));
+  const rows = weeks.map(x => `<tr>
+      <td>${shortDate(x.start)}${x.days < 7 ? ` <span style="color:var(--muted)">(${x.days}d)</span>` : ""}</td>
+      <td class="n">${fmt(x.steps)}</td><td class="n">${x.km.toFixed(1)}</td><td class="n">${fmt(x.steps / x.days)}</td>
+      <td style="width:30%"><div class="wbar" style="width:${(x.steps / x.days) / maxWk * 100}%"></div></td>
+      <td>${dayName(x.best_day)} · ${fmt(x.best_steps)}</td></tr>`).join("");
+  const ms = [...w.milestones].reverse().map(m => `<li>${m.name}<span>${dayName(m.date)}</span></li>`).join("")
+    || `<li>No towns passed yet<span></span></li>`;
+  const wk = w.weeks[w.weeks.length - 1];
+  el.innerHTML = `
+    <h2><span class="dot" style="width:24px;height:24px;font-size:12px">${w.name.slice(0, 2)}</span>${w.name}'s walk
+      <a class="sv" style="margin-left:auto" href="${w.streetview_url}" target="_blank" rel="noopener">📍 See where ${w.name} is in Street View</a></h2>
+    <div class="stats">
+      <div class="stat"><div class="k">Today</div><div class="v">${fmt(w.today_steps)}</div></div>
+      <div class="stat"><div class="k">This week</div><div class="v">${fmt(wk ? wk.steps : 0)}</div></div>
+      <div class="stat"><div class="k">Race total</div><div class="v">${fmt(w.race_steps)}</div></div>
+      <div class="stat"><div class="k">Distance</div><div class="v">${km(w.distance_m)} km</div></div>
+      <div class="stat"><div class="k">Best day</div><div class="v">${w.best_day ? fmt(w.best_day.steps) : "–"}</div>
+        <div class="k">${w.best_day ? dayName(w.best_day.date) : ""}</div></div>
+    </div>
+    <div class="cols">
+      <div><h3>Weekly history</h3>
+        <table><thead><tr><th>Week of</th><th class="n">Steps</th><th class="n">km</th><th class="n">Avg/day</th><th></th><th>Best day</th></tr></thead>
+        <tbody>${rows || "<tr><td colspan=6>No data yet</td></tr>"}</tbody></table></div>
+      <div><h3>Towns passed</h3><ul class="ms">${ms}</ul></div>
+    </div>`;
+}
+</script>
+</body>
+</html>
