@@ -1,11 +1,11 @@
-# Adelaide → Melbourne walk race
+﻿# Adelaide â†’ Melbourne walk race
 
-Two walkers race along the 725 km road route (South Eastern Fwy → Dukes Hwy → Western Hwy)
+Two walkers race along the 725 km road route (South Eastern Fwy â†’ Dukes Hwy â†’ Western Hwy)
 using their real daily steps from the Google Health app (Fitbit Air).
 
 - **Every 3 hours** GitHub Actions fetches both walkers' steps, rebuilds the interactive map and publishes it to GitHub Pages.
 - **Every Monday ~7am Adelaide time** it emails a weekly report (standings, Street View links, towns passed, daily best highlights, year-long step graphs).
-- Distance = steps × 0.762 m (average stride). The race ends when the first person reaches Melbourne; the final email announces the winner.
+- Distance = steps Ã— 0.762 m (average stride). The race ends when the first person reaches Melbourne; the final email announces the winner.
 
 ## Files
 
@@ -20,11 +20,11 @@ using their real daily steps from the Google Health app (Fitbit Air).
 | `walkrace/` | Route maths, Google Health API, race logic, email |
 | `.github/workflows/walk.yml` | The schedule |
 
-## Secrets (GitHub → Settings → Secrets and variables → Actions)
+## Secrets (GitHub â†’ Settings â†’ Secrets and variables â†’ Actions)
 
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `WALKER1_REFRESH_TOKEN`, `WALKER2_REFRESH_TOKEN`
 (set by `authorize.py`), `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, `EMAIL_TO` (comma-separated).
-Nothing sensitive is stored in the code. The published page shows only initials and step counts.
+Nothing sensitive is stored in the code. The published page shows only first names and step counts.
 
 ## Handy commands
 

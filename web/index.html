@@ -129,7 +129,7 @@ function renderCards() {
     const c = document.createElement("div");
     c.className = "card"; c.id = "card-" + w.id; c.style.setProperty("--c", w.color);
     c.innerHTML = `
-      <div class="card-top"><div class="dot">${w.name.slice(0, 2)}</div><div class="name">${w.name}</div>
+      <div class="card-top"><div class="dot">${w.name.slice(0, 1)}</div><div class="name">${w.name}</div>
         <div class="rank">${rankOf(w)}</div></div>
       <div class="big">${km(w.distance_m)} km <small>· ${w.pct.toFixed(1)}% · ${km(w.to_go_m)} km to go</small></div>
       <div class="bar"><i style="width:${Math.min(100, w.pct)}%"></i></div>
@@ -180,7 +180,7 @@ function yearChart(el, w) {
 
 function pinIcon(w) {
   return L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 17],
-    html: `<div class="walker-pin" style="background:${w.color}">${w.name.slice(0, 2)}</div>` });
+    html: `<div class="walker-pin" style="background:${w.color}">${w.name.slice(0, 1)}</div>` });
 }
 
 function popupHtml(w) {
@@ -247,7 +247,7 @@ function renderDetails(w) {
     || `<li>No towns passed yet<span></span></li>`;
   const wk = w.weeks[w.weeks.length - 1];
   el.innerHTML = `
-    <h2><span class="dot" style="width:24px;height:24px;font-size:12px">${w.name.slice(0, 2)}</span>${w.name}'s walk
+    <h2><span class="dot" style="width:24px;height:24px;font-size:12px">${w.name.slice(0, 1)}</span>${w.name}'s walk
       <a class="sv" style="margin-left:auto" href="${w.streetview_url}" target="_blank" rel="noopener">📍 See where ${w.name} is in Street View</a></h2>
     <div class="stats">
       <div class="stat"><div class="k">Today</div><div class="v">${fmt(w.today_steps)}</div></div>

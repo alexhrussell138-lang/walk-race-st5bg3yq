@@ -12,6 +12,7 @@ import hashlib
 import http.server
 import json
 import secrets
+import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -27,8 +28,16 @@ PORT = 8765
 REDIRECT = f"http://localhost:{PORT}/"
 
 
+def gh_exe():
+    found = shutil.which("gh")
+    if found:
+        return found
+    default = Path(r"C:\Program Files\GitHub CLI\gh.exe")
+    return str(default) if default.exists() else "gh"
+
+
 def gh_secret(name, value):
-    r = subprocess.run(["gh", "secret", "set", name], input=value, text=True, capture_output=True, cwd=ROOT)
+    r = subprocess.run([gh_exe(), "secret", "set", name], input=value, text=True, capture_output=True, cwd=ROOT)
     if r.returncode != 0:
         sys.exit(f"Could not save GitHub secret {name}: {r.stderr.strip()}")
 

@@ -95,7 +95,7 @@ def _draw_route(ax, route, state, lw_route, label_all, box=None):
                     ha="center", va="top", fontsize=6.5, color=INK2)
     for w in sorted(state["walkers"], key=lambda w: w["distance_m"]):
         ax.scatter([w["lon"]], [w["lat"]], s=240, color=w["color"], edgecolor="white", linewidth=2, zorder=10)
-        ax.annotate(w["name"][:2], (w["lon"], w["lat"]), ha="center", va="center", fontsize=7.5,
+        ax.annotate(w["name"][:1], (w["lon"], w["lat"]), ha="center", va="center", fontsize=7.5,
                     color="white", fontweight="bold", zorder=11)
     ax.set_aspect(1 / math.cos(math.radians(lat_mid)))
     ax.set_xticks([])
@@ -171,7 +171,7 @@ def build_email(state, route):
 
     def chip(w, size=22):
         return (f'<span style="display:inline-block;width:{size}px;height:{size}px;line-height:{size}px;border-radius:50%;'
-                f'background:{w["color"]};color:#fff;text-align:center;font-weight:700;font-size:{size//2}px;">{e(w["name"][:2])}</span>')
+                f'background:{w["color"]};color:#fff;text-align:center;font-weight:700;font-size:{size//2}px;">{e(w["name"][:1])}</span>')
 
     # Little year graphs up the top.
     charts = "".join(f"""
