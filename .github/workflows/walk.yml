@@ -31,19 +31,33 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # Skip quietly until both walkers have been linked (authorize.py), so nothing fails during setup.
+      - id: check
+        env:
+          W1: ${{ secrets.WALKER1_REFRESH_TOKEN }}
+          W2: ${{ secrets.WALKER2_REFRESH_TOKEN }}
+        run: |
+          if [ -n "$W1" ] && [ -n "$W2" ]; then echo "ready=true" >> "$GITHUB_OUTPUT";
+          else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::Setup not finished yet (walkers not linked). Skipping."; fi
 
-      - uses: actions/setup-python@v5
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - if: steps.check.outputs.ready == 'true'
+        run: pip install -r requirements.txt
 
       - id: pages
+        if: steps.check.outputs.ready == 'true'
         uses: actions/configure-pages@v5
 
       - name: Fetch steps, build map, maybe send email
+        if: steps.check.outputs.ready == 'true'
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}/
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
@@ -64,6 +78,7 @@ jobs:
       # Records which weeks were emailed (prevents duplicates) and keeps the repo active so
       # GitHub doesn't pause the schedule after 60 quiet days.
       - name: Save email log
+        if: steps.check.outputs.ready == 'true'
         run: |
           if [ -n "$(git status --porcelain data/sent.json)" ]; then
             git config user.name "walk-race-bot"
@@ -73,9 +88,11 @@ jobs:
             git push
           fi
 
-      - uses: actions/upload-pages-artifact@v3
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
       - id: deploy
+        if: steps.check.outputs.ready == 'true'
         uses: actions/deploy-pages@v4
