@@ -54,6 +54,8 @@ def main():
                     help="send the weekly email if it's Sunday after 8pm Adelaide time and it hasn't gone out yet")
     ap.add_argument("--email-now", action="store_true", help="send the weekly email now (still only once per week)")
     ap.add_argument("--force-email", action="store_true", help="send the weekly email even if it was already sent")
+    ap.add_argument("--test-email", action="store_true",
+                    help="send this week's email so far, marked [Test]; doesn't count as the week's real email")
     ap.add_argument("--send-towns", action="store_true", help="send congratulations emails for newly reached towns")
     ap.add_argument("--town-preview", action="store_true", help="write the latest town email to out/town_email.html")
     args = ap.parse_args()
@@ -116,6 +118,12 @@ def main():
             print(f"Town email preview: {out / 'town_email.html'}\nSubject: {subject}")
         else:
             print("No towns reached in the last 3 days to preview.")
+
+    if args.test_email:
+        subject, body, images = email_report.build_email(state, route, current=True)
+        sender, recipients, password = mail_settings()
+        email_report.send(email_report.compose("[Test] " + subject, body, images, sender, recipients), sender, password)
+        print(f"Sent test email to {len(recipients)} recipient(s): {subject}")
 
     # Town arrivals first, so a town reached on a Sunday is congratulated before the weekly wrap-up.
     if args.send_towns:

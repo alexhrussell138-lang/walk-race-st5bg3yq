@@ -14,6 +14,10 @@ on:
         description: "Send the weekly email now (skipped if this week's already went out)"
         type: boolean
         default: false
+      test_email:
+        description: "Send a test of this week's email so far (doesn't replace Sunday's)"
+        type: boolean
+        default: false
       force_email:
         description: "Send it even if it already went out"
         type: boolean
@@ -73,10 +77,12 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           SEND_NOW: ${{ inputs.send_email }}
           FORCE: ${{ inputs.force_email }}
+          TEST: ${{ inputs.test_email }}
         run: |
           ARGS="--send-towns --send-email"
           if [ "$SEND_NOW" = "true" ]; then ARGS="$ARGS --email-now"; fi
           if [ "$FORCE" = "true" ]; then ARGS="$ARGS --force-email"; fi
+          if [ "$TEST" = "true" ]; then ARGS="$ARGS --test-email"; fi
           python build.py $ARGS
 
       # Records which emails have gone out (prevents duplicates) and keeps the repo active so

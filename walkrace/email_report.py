@@ -128,11 +128,11 @@ def map_png(route, state):
     return _png(fig)
 
 
-def report_week(state):
+def report_week(state, current=False):
     """The Monday-Sunday week this email covers: the current week when run on a Sunday (the
-    normal Sunday 8pm send), otherwise the last complete week."""
+    normal Sunday 8pm send) or when `current` is set (test emails), otherwise the last complete week."""
     today = _d(state["today"])
-    ws = week_start(today) if today.weekday() == 6 else week_start(today) - dt.timedelta(days=7)
+    ws = week_start(today) if (current or today.weekday() == 6) else week_start(today) - dt.timedelta(days=7)
     return ws, ws + dt.timedelta(days=6)
 
 
@@ -147,8 +147,8 @@ def should_send(state, sent_weeks):
     return True, ""
 
 
-def build_email(state, route):
-    ws, we = report_week(state)
+def build_email(state, route, current=False):
+    ws, we = report_week(state, current)
     start = _d(state["start_date"])
     week_no = (ws - week_start(start)).days // 7 + 1
     walkers = state["walkers"]
