@@ -3,7 +3,7 @@
 Two walkers race along the 725 km road route (South Eastern Fwy â†’ Dukes Hwy â†’ Western Hwy)
 using their real daily steps from the Google Health app (Fitbit Air).
 
-- **Every 3 hours** GitHub Actions fetches both walkers' steps, rebuilds the interactive map and publishes it to GitHub Pages.
+- **Every hour** GitHub Actions fetches both walkers' steps, rebuilds the interactive map and publishes it to GitHub Pages.
 - **Every Sunday at 8pm Adelaide time** it emails a weekly report (standings, Street View links, towns passed, daily best highlights, year-long step graphs). `weekly-email.yml` starts several runs on Sunday afternoon and the first one waits until exactly 8pm, because GitHub's schedules run late or get skipped.
 - **When someone reaches a town** that walker (only) gets a congratulations email with the town's history, population, things to do and fun facts.
 - Distance = steps Ã— 0.762 m (average stride). The race ends when the first person reaches Melbourne; the final email announces the winner.
@@ -19,7 +19,7 @@ using their real daily steps from the Google Health app (Fitbit Air).
 | `authorize.py` | One-time: links a walker's Google account and saves access in GitHub secrets |
 | `web/index.html` | The interactive map page |
 | `walkrace/` | Route maths, Google Health API, race logic, email |
-| `.github/workflows/walk.yml` | Every 3 hours: map refresh and town emails |
+| `.github/workflows/walk.yml` | Every hour: map refresh and town emails |
 | `.github/workflows/weekly-email.yml` | Sunday 8pm weekly email |
 | `data/town_info.json` | Town history, population, things to do, fun facts |
 
