@@ -126,19 +126,25 @@ def main():
         print(f"Sent test email to {len(recipients)} recipient(s): {subject}")
 
     # Town arrivals first, so a town reached on a Sunday is congratulated before the weekly wrap-up.
+    # Each walker only gets congratulated for their own towns, at their own address.
     if args.send_towns:
         towns_sent = load_json(TOWNS_SENT_FILE, {})
         arrivals = town_email.new_arrivals(state, towns_sent)
-        if arrivals:
-            subject, body = town_email.build_town_email(state, route, arrivals, town_info)
-            sender, recipients, password = mail_settings()
+        if not arrivals:
+            print("No new towns reached.")
+        for wcfg in config["walkers"]:
+            mine = [(w, m) for w, m in arrivals if w["id"] == wcfg["id"]]
+            if not mine:
+                continue
+            subject, body = town_email.build_town_email(state, route, mine, town_info)
+            sender, everyone, password = mail_settings()
+            own = os.environ.get(wcfg.get("email_secret", ""), "").strip()
+            recipients = [own] if own else everyone  # until their own address is set, send to both
             email_report.send(email_report.compose(subject, body, {}, sender, recipients), sender, password)
-            for w, m in arrivals:
+            for w, m in mine:
                 towns_sent.setdefault(w["id"], []).append(m["name"])
             TOWNS_SENT_FILE.write_text(json.dumps(towns_sent, indent=1), encoding="utf-8")
-            print(f"Sent town email: {subject}")
-        else:
-            print("No new towns reached.")
+            print(f"Sent town email to {wcfg['name']}{'' if own else ' (no own address set, sent to both)'}: {subject}")
 
     if args.send_email or args.email_now or args.force_email:
         now = dt.datetime.now(tz)

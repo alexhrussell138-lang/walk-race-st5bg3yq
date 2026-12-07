@@ -4,7 +4,8 @@ Two walkers race along the 725 km road route (South Eastern Fwy â†’ Dukes H
 using their real daily steps from the Google Health app (Fitbit Air).
 
 - **Every 3 hours** GitHub Actions fetches both walkers' steps, rebuilds the interactive map and publishes it to GitHub Pages.
-- **Every Monday ~7am Adelaide time** it emails a weekly report (standings, Street View links, towns passed, daily best highlights, year-long step graphs).
+- **Every Sunday at 8pm Adelaide time** it emails a weekly report (standings, Street View links, towns passed, daily best highlights, year-long step graphs). `weekly-email.yml` starts several runs on Sunday afternoon and the first one waits until exactly 8pm, because GitHub's schedules run late or get skipped.
+- **When someone reaches a town** that walker (only) gets a congratulations email with the town's history, population, things to do and fun facts.
 - Distance = steps Ã— 0.762 m (average stride). The race ends when the first person reaches Melbourne; the final email announces the winner.
 
 ## Files
@@ -18,12 +19,15 @@ using their real daily steps from the Google Health app (Fitbit Air).
 | `authorize.py` | One-time: links a walker's Google account and saves access in GitHub secrets |
 | `web/index.html` | The interactive map page |
 | `walkrace/` | Route maths, Google Health API, race logic, email |
-| `.github/workflows/walk.yml` | The schedule |
+| `.github/workflows/walk.yml` | Every 3 hours: map refresh and town emails |
+| `.github/workflows/weekly-email.yml` | Sunday 8pm weekly email |
+| `data/town_info.json` | Town history, population, things to do, fun facts |
 
 ## Secrets (GitHub â†’ Settings â†’ Secrets and variables â†’ Actions)
 
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `WALKER1_REFRESH_TOKEN`, `WALKER2_REFRESH_TOKEN`
-(set by `authorize.py`), `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, `EMAIL_TO` (comma-separated).
+(set by `authorize.py`), `GMAIL_ADDRESS` (sender), `GMAIL_APP_PASSWORD`, `EMAIL_TO` (both addresses, comma-separated, for the weekly email),
+`WALKER1_EMAIL`, `WALKER2_EMAIL` (each walker's own address, for their town emails).
 Nothing sensitive is stored in the code. The published page shows only first names and step counts.
 
 ## Handy commands

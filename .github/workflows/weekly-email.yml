@@ -1,0 +1,88 @@
+name: Weekly email
+
+# GitHub often starts scheduled runs late, or skips them entirely, so we don't rely on one
+# run landing at 8pm. Several runs are scheduled through Sunday afternoon (UTC times below
+# cover 3:37pm to 9:07pm Adelaide time, in and out of daylight saving). The first one to
+# start waits until exactly 8:00pm Adelaide time, fetches the latest steps and sends.
+# Later runs see the email has gone (data/sent.json) and do nothing. If every early run
+# is skipped, a later one still sends straight away as a backstop.
+on:
+  schedule:
+    - cron: "7,37 6-10 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-email
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Skip unless setup is finished
+        id: check
+        env:
+          W1: ${{ secrets.WALKER1_REFRESH_TOKEN }}
+          W2: ${{ secrets.WALKER2_REFRESH_TOKEN }}
+        run: |
+          if [ -n "$W1" ] && [ -n "$W2" ]; then echo "ready=true" >> "$GITHUB_OUTPUT";
+          else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Wait until 8:00pm Sunday, Adelaide time
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          python3 - <<'EOF'
+          import datetime as dt, time
+          from zoneinfo import ZoneInfo
+          tz = ZoneInfo("Australia/Adelaide")
+          now = dt.datetime.now(tz)
+          target = now.replace(hour=20, minute=0, second=5, microsecond=0)
+          if now.weekday() == 6 and now < target:
+              wait = (target - now).total_seconds()
+              print(f"It's {now:%H:%M} in Adelaide. Waiting {wait/60:.0f} minutes until 8pm.", flush=True)
+              time.sleep(wait)
+          else:
+              print(f"It's {now:%a %H:%M} in Adelaide, no wait needed.")
+          EOF
+
+      # Checked out after the wait, so it sees whether an earlier run already sent this week's email.
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - if: steps.check.outputs.ready == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Send the weekly email
+        if: steps.check.outputs.ready == 'true'
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          WALKER1_REFRESH_TOKEN: ${{ secrets.WALKER1_REFRESH_TOKEN }}
+          WALKER2_REFRESH_TOKEN: ${{ secrets.WALKER2_REFRESH_TOKEN }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: python build.py --send-email
+
+      - name: Save email log
+        if: always() && steps.check.outputs.ready == 'true'
+        run: |
+          if [ -n "$(git status --porcelain data/sent.json)" ]; then
+            git config user.name "walk-race-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/sent.json
+            git commit -m "Weekly email sent"
+            git pull --rebase origin main
+            git push
+          fi

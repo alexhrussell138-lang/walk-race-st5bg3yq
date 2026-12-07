@@ -3,11 +3,7 @@ name: Walk race
 on:
   schedule:
     - cron: "17 */3 * * *"   # every 3 hours: refresh the map, send any town arrival emails
-    # Weekly email at 8pm Sunday Adelaide time. Two runs because GitHub schedules are in UTC:
-    # 09:30 UTC is 8pm in daylight saving (Oct-Apr), 10:30 UTC is 8pm the rest of the year.
-    # build.py only sends once it's 8pm or later locally, and only once per week.
-    - cron: "30 9 * * 0"
-    - cron: "30 10 * * 0"
+    # (The Sunday 8pm weekly email has its own workflow: weekly-email.yml.)
   workflow_dispatch:
     inputs:
       send_email:
@@ -75,11 +71,13 @@ jobs:
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          WALKER1_EMAIL: ${{ secrets.WALKER1_EMAIL }}
+          WALKER2_EMAIL: ${{ secrets.WALKER2_EMAIL }}
           SEND_NOW: ${{ inputs.send_email }}
           FORCE: ${{ inputs.force_email }}
           TEST: ${{ inputs.test_email }}
         run: |
-          ARGS="--send-towns --send-email"
+          ARGS="--send-towns"
           if [ "$SEND_NOW" = "true" ]; then ARGS="$ARGS --email-now"; fi
           if [ "$FORCE" = "true" ]; then ARGS="$ARGS --force-email"; fi
           if [ "$TEST" = "true" ]; then ARGS="$ARGS --test-email"; fi
@@ -96,6 +94,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             for f in data/sent.json data/towns_sent.json; do [ -f "$f" ] && git add "$f"; done
             git commit -m "Emails sent"
+            git pull --rebase origin main
             git push
           fi
 
