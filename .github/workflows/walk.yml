@@ -2,7 +2,9 @@ name: Walk race
 
 on:
   schedule:
-    - cron: "17 * * * *"     # every hour: refresh the map, send any town arrival emails
+    # Every 30 minutes: refresh the map, send any town arrival emails. GitHub drops many
+    # scheduled runs (especially during its outages), so asking often keeps the map fresh.
+    - cron: "17,47 * * * *"
     # (The Sunday 8pm weekly email has its own workflow: weekly-email.yml.)
   workflow_dispatch:
     inputs:
@@ -33,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       # Skip quietly until both walkers have been linked (authorize.py), so nothing fails during setup.
       - id: check
@@ -103,6 +105,17 @@ jobs:
         with:
           path: site
 
+      # GitHub sometimes can't find the just-uploaded site for a few seconds (or is having an
+      # outage), so if publishing fails, wait and try once more before giving up.
       - id: deploy
         if: steps.check.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before retrying publish
+        if: steps.check.outputs.ready == 'true' && steps.deploy.outcome == 'failure'
+        run: sleep 45
+
+      - id: deploy_retry
+        if: steps.check.outputs.ready == 'true' && steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
