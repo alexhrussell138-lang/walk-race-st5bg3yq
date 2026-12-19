@@ -52,6 +52,8 @@ def main():
     ap.add_argument("--email-preview", action="store_true", help="write the weekly email to out/email.html")
     ap.add_argument("--send-email", action="store_true",
                     help="send the weekly email if it's Sunday after 8pm Adelaide time and it hasn't gone out yet")
+    ap.add_argument("--catch-up-email", action="store_true",
+                    help="on Monday/Tuesday, send last week's email if Sunday's never went out")
     ap.add_argument("--email-now", action="store_true", help="send the weekly email now (still only once per week)")
     ap.add_argument("--force-email", action="store_true", help="send the weekly email even if it was already sent")
     ap.add_argument("--test-email", action="store_true",
@@ -146,10 +148,16 @@ def main():
             TOWNS_SENT_FILE.write_text(json.dumps(towns_sent, indent=1), encoding="utf-8")
             print(f"Sent town email to {wcfg['name']}{'' if own else ' (no own address set, sent to both)'}: {subject}")
 
-    if args.send_email or args.email_now or args.force_email:
+    if args.send_email or args.catch_up_email or args.email_now or args.force_email:
         now = dt.datetime.now(tz)
-        if args.send_email and not (args.email_now or args.force_email) and not (now.weekday() == 6 and now.hour >= WEEKLY_SEND_HOUR):
-            print(f"Not sending the weekly email: it goes out on Sundays from {WEEKLY_SEND_HOUR}:00 Adelaide time.")
+        manual = args.email_now or args.force_email
+        # Normal send: Sunday from 8pm (weekly-email.yml). Catch-up: Monday or Tuesday, only if GitHub
+        # dropped every Sunday run (walk.yml). The two never overlap, so nothing is sent twice.
+        on_time = args.send_email and now.weekday() == 6 and now.hour >= WEEKLY_SEND_HOUR
+        catch_up = args.catch_up_email and now.weekday() in (0, 1)
+        if not (manual or on_time or catch_up):
+            print(f"Not sending the weekly email: it goes out on Sundays from {WEEKLY_SEND_HOUR}:00 Adelaide time"
+                  " (with a catch-up on Monday/Tuesday if Sunday's run was missed).")
             return
         sent = load_json(SENT_FILE, [])
         ok, why = email_report.should_send(state, sent)

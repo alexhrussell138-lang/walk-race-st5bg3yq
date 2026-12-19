@@ -79,7 +79,7 @@ jobs:
           FORCE: ${{ inputs.force_email }}
           TEST: ${{ inputs.test_email }}
         run: |
-          ARGS="--send-towns"
+          ARGS="--send-towns --catch-up-email"   # catch-up only acts Mon/Tue if Sunday's email was missed
           if [ "$SEND_NOW" = "true" ]; then ARGS="$ARGS --email-now"; fi
           if [ "$FORCE" = "true" ]; then ARGS="$ARGS --force-email"; fi
           if [ "$TEST" = "true" ]; then ARGS="$ARGS --test-email"; fi
