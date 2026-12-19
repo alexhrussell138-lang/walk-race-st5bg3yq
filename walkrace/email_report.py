@@ -35,7 +35,13 @@ def _png(fig):
     return buf.getvalue()
 
 
-def year_chart_png(w, start_date):
+def shared_ymax(walkers):
+    """One y-axis top for every walker's chart, so the graphs compare at a glance."""
+    top = max([v or 0 for w in walkers for _, v in w["history"]] + [1])
+    return max(15000, math.ceil(top / 5000) * 5000)
+
+
+def year_chart_png(w, start_date, ymax):
     days = [_d(d) for d, _ in w["history"]]
     vals = [v or 0 for _, v in w["history"]]
     race = [d >= _d(start_date) for d in days]
@@ -44,12 +50,14 @@ def year_chart_png(w, start_date):
            width=0.8, color=w["color"], alpha=0.35, linewidth=0)
     ax.bar([d for d, r in zip(days, race) if r], [v for v, r in zip(vals, race) if r],
            width=0.8, color=w["color"], linewidth=0)
-    ymax = max(15000, math.ceil(max(vals + [1]) / 5000) * 5000)
     ax.set_ylim(0, ymax)
-    ax.axhline(10000, color=GRID, lw=0.8, zorder=0)
+    every = 5000 if ymax <= 20000 else 10000
+    ticks = list(range(every, ymax + 1, every))
+    for t in ticks:
+        ax.axhline(t, color=GRID, lw=0.8, zorder=0)
     ax.axvline(_d(start_date) - dt.timedelta(hours=12), color=INK2, lw=0.8, ls=(0, (3, 3)))
-    ax.set_yticks([10000])
-    ax.set_yticklabels(["10k"])
+    ax.set_yticks(ticks)
+    ax.set_yticklabels([f"{t // 1000}k" for t in ticks])
     ax.xaxis.set_major_locator(MonthLocator())
     ax.xaxis.set_major_formatter(DateFormatter("%b"))
     ax.tick_params(colors=MUTED, labelsize=7, length=0)
@@ -165,8 +173,9 @@ def build_email(state, route, current=False):
     subject = f"🚶 Adelaide → Melbourne · Week {week_no}: {headline}"
 
     images = {"map": map_png(route, state)}
+    ymax = shared_ymax(walkers)
     for w in walkers:
-        images["chart_" + w["id"]] = year_chart_png(w, state["start_date"])
+        images["chart_" + w["id"]] = year_chart_png(w, state["start_date"], ymax)
 
     e = html.escape
     site = state.get("site_url") or ""
@@ -178,7 +187,7 @@ def build_email(state, route, current=False):
     # Little year graphs up the top.
     charts = "".join(f"""
       <tr><td style="padding:6px 0 0;{FONT}font-size:13px;color:{INK};">{chip(w, 18)} <b>{e(w['name'])}</b>
-        <span style="color:{MUTED};font-size:12px;"> daily steps, last 12 months (dashed line = race start)</span></td></tr>
+        <span style="color:{MUTED};font-size:12px;"> daily steps, last 12 months, same scale for both (dashed line = race start)</span></td></tr>
       <tr><td><img src="cid:chart_{w['id']}" width="600" style="width:100%;max-width:600px;display:block;" alt="{e(w['name'])} daily steps chart"></td></tr>"""
                      for w in walkers)
 

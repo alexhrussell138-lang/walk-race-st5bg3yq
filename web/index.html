@@ -41,7 +41,11 @@
   .row b { color: var(--ink); font-weight: 600; }
   .chart { position: relative; margin-top: 8px; }
   .chart svg { display: block; width: 100%; height: 74px; overflow: visible; }
-  .chart-label { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .chart-label { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding-left: 26px; }
+  .plot { position: relative; padding-left: 26px; }
+  .ylabels { position: absolute; left: 0; top: 0; width: 22px; height: 74px; }
+  .ylabels span { position: absolute; right: 0; transform: translateY(-50%); font-size: 10px; color: var(--muted);
+                  font-variant-numeric: tabular-nums; line-height: 1; }
   .tip { position: fixed; pointer-events: none; background: #0b0b0b; color: #fff; font-size: 12px; padding: 5px 8px; border-radius: 6px;
          white-space: nowrap; transform: translate(-50%, -120%); display: none; z-index: 1000; }
   #map { height: 62vh; min-height: 380px; border-radius: 12px; border: 1px solid var(--ring); }
@@ -143,12 +147,24 @@ function renderCards() {
   });
 }
 
+// One scale shared by both walkers' graphs, so the same bar height means the same steps.
+function sharedYMax() {
+  const max = Math.max(15000, ...S.walkers.flatMap(w => w.history.map(h => h[1] || 0)));
+  return Math.ceil(max / 5000) * 5000;
+}
+
+// Gridline values: every 10k (every 5k if the scale is small), labelled on the left.
+function gridSteps(yMax) {
+  const every = yMax <= 20000 ? 5000 : 10000;
+  const out = [];
+  for (let v = every; v <= yMax; v += every) out.push(v);
+  return out;
+}
+
 // Daily steps over the last 12 months: one thin column per day, race days full colour.
 function yearChart(el, w) {
   const H = 60, n = w.history.length, W = n * 2;
-  const vals = w.history.map(h => h[1] || 0);
-  const max = Math.max(15000, ...vals);
-  const yMax = Math.ceil(max / 5000) * 5000;
+  const yMax = sharedYMax();
   const y = v => H - (v / yMax) * H;
   let bars = "";
   w.history.forEach(([d, v], i) => {
@@ -158,16 +174,19 @@ function yearChart(el, w) {
     bars += `<rect x="${i * 2}" y="${H - h}" width="1.6" height="${h}" fill="${w.color}" opacity="${race ? 1 : 0.35}"/>`;
   });
   const startIdx = w.history.findIndex(h => h[0] >= S.start_date);
-  const gl = y(10000);
+  const grid = gridSteps(yMax);
+  const gridLines = grid.map(v => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join("");
+  const gridLabels = grid.map(v => `<span style="top:${(y(v) / H) * 100}%">${v / 1000}k</span>`).join("");
   el.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${w.name}: daily steps over the last 12 months">
-      <line x1="0" x2="${W}" y1="${gl}" y2="${gl}" stroke="var(--grid)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <div class="plot"><div class="ylabels">${gridLabels}</div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${w.name}: daily steps over the last 12 months, 0 to ${yMax / 1000}k">
+      ${gridLines}
       <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--axis)" stroke-width="1" vector-effect="non-scaling-stroke"/>
       ${bars}
       ${startIdx >= 0 ? `<line x1="${startIdx * 2 - 0.5}" x2="${startIdx * 2 - 0.5}" y1="0" y2="${H}" stroke="var(--ink-2)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke"/>` : ""}
       <rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>
-    </svg>
-    <div class="chart-label"><span>${shortDate(w.history[0][0])}</span><span>Daily steps, last 12 months · gridline 10k · dashed = race start</span><span>Today</span></div>`;
+    </svg></div>
+    <div class="chart-label"><span>${shortDate(w.history[0][0])}</span><span>Daily steps, last 12 months · same scale for both · dashed = race start</span><span>Today</span></div>`;
   const svg = el.querySelector("svg");
   svg.addEventListener("mousemove", e => {
     const r = svg.getBoundingClientRect();
